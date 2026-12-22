@@ -212,7 +212,7 @@ function handoverContent_() {
     ['h2', '11. 仕組みの説明（技術者向け）'],
     ['p', '将来デザインや機能を直すとき、手伝ってくれる人に見せるためのものです。運用だけなら読み飛ばして構いません。'],
     ['th', 'ファイル', '中身', ''],
-    ['tr', 'Code.gs', 'doGet() が画面を返す。?health=1 で状態JSONを返す。getClubs() がシートを読む（問い合わせ先メールは落とす）', ''],
+    ['tr', 'Code.gs', 'doGet() が画面を返す。getClubs() がシートを読む（問い合わせ先は落とす）', ''],
     ['tr', 'Contact.gs', '問い合わせ・申し込みの受付。submitContact() が本体、記録は「問い合わせ履歴」シート', ''],
     ['tr', 'Health.gs', '自動の見張り。healthCheck() が本体、setupHealthCheck() でトリガーを仕掛ける', ''],
     ['tr', 'Handover.gs', 'この引き継ぎシートを作る', ''],

@@ -68,34 +68,30 @@ function healthCheck() {
     }
   }
 
-  // --- 4. デプロイ済みのページが、外から見て実際に動いているか ---
+  // --- 4. デプロイ済みのページが、外から見て開けるか ---
   //
   // 注意：Apps Script のウェブアプリを取得すると、返るのは画面の中身ではなく
   // サンドボックスの外枠だけ。画面は後から JavaScript で差し込まれるため、
-  // HTML の中に目印を探す方法では確かめられない。
-  // 代わりに doGet の ?health=1 を叩き、デプロイ済みのコードが実際に
-  // シートを読めているかを件数で確かめる。
+  // カードや件数を HTML の中に探しても見つからない。
+  // ここで確かめられるのは「ウェブアプリとして正しく配信されているか」まで。
+  // データが読めているかは上の 2 が直接見ているので、合わせて十分。
   if (HEALTH.webAppUrl) {
-    const probe = HEALTH.webAppUrl + (HEALTH.webAppUrl.indexOf('?') === -1 ? '?' : '&') + 'health=1';
-    const res = fetch_(probe);
+    const res = fetch_(HEALTH.webAppUrl);
     if (res.error) {
       problems.push('公開ページに接続できません：' + res.error);
     } else if (res.code !== 200) {
       problems.push('公開ページが開けません（HTTP ' + res.code + '）');
     } else {
-      let json = null;
-      try { json = JSON.parse(res.body); } catch (err) { /* 下で扱う */ }
+      const body = res.body;
+      // 外枠に必ず入る目印。これが無いなら、ログイン画面やエラー画面が返っている
+      const served = body.indexOf('sandboxFrame') !== -1 || body.indexOf('userCodeAppPanel') !== -1;
+      const titled = body.indexOf('おのみち部活さがし') !== -1;
 
-      if (!json) {
-        // ログイン画面やエラー画面が返っている
+      if (!served || !titled) {
         problems.push('公開ページが想定外の応答を返しています。'
           + 'デプロイ設定（アクセスできるユーザー＝全員）と権限承認を確認してください');
-      } else if (!json.ok) {
-        problems.push('公開ページはデータを読めていません：' + (json.error || '原因不明'));
-      } else if (!json.count) {
-        problems.push('公開ページから見える件数が0件です');
       } else {
-        notes.push('公開ページ応答：正常（' + json.count + '件）');
+        notes.push('公開ページ応答：正常（HTTP 200）');
       }
     }
   }

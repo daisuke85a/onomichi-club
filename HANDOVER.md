@@ -231,7 +231,7 @@ Google Apps Script のウェブアプリです。ファイルは2つだけ。
 
 | ファイル | 中身 |
 | --- | --- |
-| `apps-script/Code.gs` | `doGet()` が画面を返す。`?health=1` で状態JSONを返す。`getClubs()` がシートを読んで行を JSON にする（問い合わせ先メールは落とす）。`setupSheet()` / `addMissingColumns()` はシートの初期設定用 |
+| `apps-script/Code.gs` | `doGet()` が画面を返す。`getClubs()` がシートを読んで行を JSON にする（問い合わせ先は落とす）。`setupSheet()` / `addMissingColumns()` はシートの初期設定用 |
 | `apps-script/Handover.gs` | この引き継ぎ資料をスプレッドシート内の「引き継ぎ」シートとして作る |
 | `apps-script/Health.gs` | 自動の見張り。`healthCheck()` が本体、`setupHealthCheck()` でトリガーを仕掛ける |
 | `apps-script/index.html` | 画面すべて（CSS・カードUI・絞り込み）。`google.script.run.getClubs()` でデータを受け取る |
