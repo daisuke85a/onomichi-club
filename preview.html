@@ -195,6 +195,7 @@
     background: var(--accent-soft); color: var(--accent); line-height: 1.6;
   }
   .tag.kind-event { background: var(--event-soft); color: var(--event); }
+  .tag.trial { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
   .card h2 {
     font-family: var(--font-display); font-weight: 700; font-size: 18px; line-height: 1.35;
     margin: 0 0 10px; text-wrap: balance;
@@ -220,6 +221,7 @@
   details[open] summary .open-label { display: none; }
   details:not([open]) summary .close-label { display: none; }
   .detail-body { padding: 4px 0 6px; display: grid; gap: 10px; }
+  .detail-facts { margin: 0; }
   .detail-body p { margin: 0; font-size: 14px; }
   .meta { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
   .meta span b { color: var(--ink); font-weight: 400; }
@@ -366,11 +368,6 @@
         <button type="button" data-kind="イベント" aria-pressed="false">イベント</button>
       </div>
       <div class="chips" id="flagChips" role="group" aria-label="条件でしぼりこむ"></div>
-      <div class="selects">
-        <label>校区（最寄りの中学校）
-          <select id="school"><option value="">すべての校区</option></select>
-        </label>
-      </div>
   </div>
 
   <div class="list" id="list"><div class="loading">読み込んでいます…</div></div>
@@ -415,29 +412,32 @@
 
   // スプレッドシートの見出し（1行目）と同じ名前で扱います
   const COL = {
-    pub: "公開", kind: "種別", sport: "種目", name: "名称", target: "参加対象", grade: "対象学年",
-    fee: "費用", days: "活動日", place: "活動場所", school: "校区", desc: "紹介", contact: "連絡先", url: "URL",
-    mail: "問い合わせ先メール", access: "アクセス"
+    pub: "公開", kind: "種別", name: "名称", sport: "種目",
+    level: "活動のレベル", members: "部員数", composition: "部員メンバー構成",
+    place: "活動場所", days: "活動日時", fee: "料金(会費)",
+    notes: "備考(準備物・必要経費・保険費用等)",
+    trial: "体験入会", trialPeriod: "体験期間・回数", trialFee: "体験入会料", trialItems: "体験時の持ち物",
+    desc: "中学生へのメッセージ", url: "URL", mail: "問い合わせ先"
   };
 
   // ---- サンプルデータ（架空の団体です） ----
   const SAMPLE = [
-    { 公開:"TRUE", 種別:"クラブ", 種目:"バスケットボール", 名称:"尾道シーサイド・バスケットクラブ U15", 参加対象:"男子・女子", 対象学年:"中1〜中3", 費用:"月3,000円", 活動日:"週2日（火・木 19:00〜21:00）", 活動場所:"長江中学校 体育館", 校区:"長江中学校", 紹介:"部活動の受け皿として2026年春に発足。経験者も初心者も歓迎。中体連の大会にも出場します。", 連絡先:"担当：山本（070-0000-0001）", URL:"https://example.com/seaside-bb", 見学・体験あり:true, 無料:false },
-    { 公開:"TRUE", 種別:"クラブ", 種目:"サッカー", 名称:"しまなみFC ジュニアユース", 参加対象:"男子・女子", 対象学年:"中1〜中3", 費用:"月6,000円", 活動日:"週3日（水・土・日）", 活動場所:"びんご運動公園 多目的グラウンド", 校区:"高西中学校", 紹介:"広島県ユースリーグ所属。土日は試合・遠征が中心です。スクールバス（尾道駅発）あり。", 連絡先:"info@example.com", URL:"https://example.com/shimanami-fc", 見学・体験あり:false, 無料:false },
-    { 公開:"TRUE", 種別:"クラブ", 種目:"卓球", 名称:"尾道卓球クラブ", 参加対象:"男子・女子", 対象学年:"小5〜中3", 費用:"月2,000円", 活動日:"週1日（土 9:00〜12:00）", 活動場所:"尾道市総合体育館 サブアリーナ", 校区:"久保中学校", 紹介:"ラケットは貸出あり。市民大会に向けて基礎から練習します。", 連絡先:"担当：佐藤（090-0000-0002）", URL:"", 見学・体験あり:true, 無料:false },
-    { 公開:"TRUE", 種別:"クラブ", 種目:"吹奏楽", 名称:"尾道ジュニアウインドオーケストラ", 参加対象:"男子・女子", 対象学年:"中1〜高3", 費用:"月1,500円", 活動日:"週1日（日 13:00〜17:00）", 活動場所:"しまなみ交流館 リハーサル室", 校区:"栗原中学校", 紹介:"市内の中高生で編成。楽器は学校のものを借用可（要相談）。年2回の定期演奏会。", 連絡先:"ojwo@example.com", URL:"https://example.com/ojwo", 見学・体験あり:false, 無料:false },
-    { 公開:"TRUE", 種別:"クラブ", 種目:"陸上", 名称:"向島ランニングクラブ", 参加対象:"男子・女子", 対象学年:"小4〜中3", 費用:"月1,000円", 活動日:"週1日（土 8:00〜10:00）", 活動場所:"向島運動公園", 校区:"向島中学校", 紹介:"長距離・短距離どちらも。保険料込み。雨天は体育館でトレーニング。", 連絡先:"担当：田中", URL:"", 見学・体験あり:true, 無料:false },
-    { 公開:"TRUE", 種別:"クラブ", 種目:"剣道", 名称:"尾道剣友会", 参加対象:"男子・女子", 対象学年:"小1〜中3", 費用:"月2,500円", 活動日:"週2日（火・金 18:30〜20:30）", 活動場所:"久保中学校 武道場", 校区:"久保中学校", 紹介:"創立40年。防具の貸出あり。段審査の受審サポートも行います。", 連絡先:"担当：中村（0848-00-0003）", URL:"", 見学・体験あり:false, 無料:false },
-    { 公開:"TRUE", 種別:"クラブ", 種目:"バレーボール", 名称:"日比崎ジュニアバレーボール", 参加対象:"女子", 対象学年:"中1〜中3", 費用:"月2,000円", 活動日:"週2日（水・土）", 活動場所:"日比崎中学校 体育館", 校区:"日比崎中学校", 紹介:"日比崎中の元部活動を母体としたクラブ。他校区からも参加できます。", 連絡先:"担当：小林", URL:"", 見学・体験あり:true, 無料:false },
-    { 公開:"TRUE", 種別:"クラブ", 種目:"野球", 名称:"因島ボーイズ", 参加対象:"男子", 対象学年:"中1〜中3", 費用:"月8,000円", 活動日:"週3日（土・日・祝）", 活動場所:"因島運動公園 野球場", 校区:"因島南中学校", 紹介:"日本少年野球連盟（ボーイズリーグ）所属。硬式。用具の初期費用が別途かかります。", 連絡先:"innoshima-boys@example.com", URL:"https://example.com/innoshima-boys", 見学・体験あり:false, 無料:false },
-    { 公開:"TRUE", 種別:"クラブ", 種目:"ダンス", 名称:"ONO-D ダンススタジオ ジュニアクラス", 参加対象:"男子・女子", 対象学年:"中1〜高3", 費用:"月5,000円", 活動日:"週1日（金 19:00〜20:30）", 活動場所:"尾道駅前 スタジオ（尾道市東御所町）", 校区:"栗原中学校", 紹介:"HIPHOP・JAZZ。年1回、尾道みなと祭で発表します。", 連絡先:"onod@example.com", URL:"https://example.com/ono-d", 見学・体験あり:true, 無料:false },
-    { 公開:"TRUE", 種別:"クラブ", 種目:"美術", 名称:"尾道アートスクール", 参加対象:"男子・女子", 対象学年:"小4〜中3", 費用:"月3,500円（画材込み）", 活動日:"月2回（第2・4 土 10:00〜12:00）", 活動場所:"尾道市立美術館 市民ギャラリー", 校区:"長江中学校", 紹介:"デッサン・水彩・版画。夏には千光寺公園で写生会。", 連絡先:"担当：岡田", URL:"", 見学・体験あり:false, 無料:false },
-    { 公開:"TRUE", 種別:"イベント", 種目:"体験会", 名称:"しまなみサイクリング体験教室", 参加対象:"男子・女子", 対象学年:"小4〜中3", 費用:"無料（要申込）", 活動日:"2026年10月11日（日）9:00〜12:00", 活動場所:"尾道港 ONOMICHI U2 前 集合", 校区:"全域", 紹介:"ロードバイクの乗り方から向島一周まで。自転車・ヘルメットは貸出あり。定員20名。", 連絡先:"尾道市観光課", URL:"https://example.com/cycling-trial", 見学・体験あり:true, 無料:true },
-    { 公開:"TRUE", 種別:"イベント", 種目:"体験会", 名称:"バドミントン無料体験会", 参加対象:"男子・女子", 対象学年:"中1〜中3", 費用:"無料", 活動日:"2026年10月25日（日）13:00〜15:00", 活動場所:"尾道市総合体育館", 校区:"全域", 紹介:"市バドミントン協会主催。ラケット貸出あり。体験後、クラブへの参加相談もできます。", 連絡先:"尾道市バドミントン協会", URL:"", 見学・体験あり:true, 無料:true }
+    { 公開:"TRUE", 種別:"クラブ", 名称:"尾道シーサイド・バスケットクラブ U15", 種目:"バスケットボール", 活動のレベル:"初心者歓迎", 部員数:"15人（男子9・女子6）", 部員メンバー構成:"中1 5人／中2 6人／中3 4人", 活動場所:"長江中学校 体育館", 活動日時:"週2日（火・木 19:00〜21:00）", "料金(会費)":"月3,000円", "備考(準備物・必要経費・保険費用等)":"ユニフォーム代 8,000円（初回のみ）、スポーツ保険 800円／年", 体験入会:true, "体験期間・回数":"2回まで", 体験入会料:"無料", 体験時の持ち物:"運動着、体育館シューズ、飲み物", 中学生へのメッセージ:"部活動の受け皿として2026年春に発足しました。経験者も初心者も歓迎です。", URL:"https://example.com/seaside-bb" },
+    { 公開:"TRUE", 種別:"クラブ", 名称:"しまなみFC ジュニアユース", 種目:"サッカー", 活動のレベル:"経験者中心・大会を目指す", 部員数:"28人（男子28）", 部員メンバー構成:"中1 10人／中2 9人／中3 9人", 活動場所:"びんご運動公園 多目的グラウンド", 活動日時:"週3日（水・土・日）", "料金(会費)":"月6,000円", "備考(準備物・必要経費・保険費用等)":"ユニフォーム一式 15,000円、遠征費は都度実費", 体験入会:false, "体験期間・回数":"", 体験入会料:"", 体験時の持ち物:"", 中学生へのメッセージ:"広島県ユースリーグ所属。土日は試合・遠征が中心です。", URL:"https://example.com/shimanami-fc" },
+    { 公開:"TRUE", 種別:"クラブ", 名称:"尾道卓球クラブ", 種目:"卓球", 活動のレベル:"経験者中心", 部員数:"12人（男子5・女子7）", 部員メンバー構成:"小5 2人／中1 4人／中2 3人／中3 3人", 活動場所:"尾道市総合体育館 サブアリーナ", 活動日時:"週1日（土 9:00〜12:00）", "料金(会費)":"月2,000円", "備考(準備物・必要経費・保険費用等)":"ラケットは貸出あり。大会参加費は都度実費。", 体験入会:true, "体験期間・回数":"1か月", 体験入会料:"1回 500円", 体験時の持ち物:"運動着、体育館シューズ", 中学生へのメッセージ:"基礎から丁寧に教えます。小学生の受け入れもしています。", URL:"https://example.com/ono-tt" },
+    { 公開:"TRUE", 種別:"クラブ", 名称:"尾道ジュニアウインドオーケストラ", 種目:"吹奏楽", 活動のレベル:"初心者歓迎", 部員数:"34人（男子11・女子23）", 部員メンバー構成:"中1 12人／中2 11人／中3 11人", 活動場所:"しまなみ交流館 リハーサル室", 活動日時:"週1日（日 13:00〜17:00）", "料金(会費)":"月1,500円", "備考(準備物・必要経費・保険費用等)":"楽器は一部貸出あり。年1回の演奏会費 3,000円。", 体験入会:false, "体験期間・回数":"", 体験入会料:"", 体験時の持ち物:"", 中学生へのメッセージ:"初心者も半年で演奏会に出られます。楽器の貸出もあります。", URL:"https://example.com/onomichi-wind" },
+    { 公開:"TRUE", 種別:"クラブ", 名称:"向島ランニングクラブ", 種目:"陸上", 活動のレベル:"初心者歓迎", 部員数:"9人（男子4・女子5）", 部員メンバー構成:"小4 1人／中1 3人／中2 3人／中3 2人", 活動場所:"向島運動公園", 活動日時:"週1日（土 8:00〜10:00）", "料金(会費)":"月1,000円", "備考(準備物・必要経費・保険費用等)":"スポーツ保険 800円／年", 体験入会:true, "体験期間・回数":"3回まで", 体験入会料:"無料", 体験時の持ち物:"運動着、ランニングシューズ", 中学生へのメッセージ:"自分のペースで走れます。記録会への参加は自由です。", URL:"" },
+    { 公開:"TRUE", 種別:"クラブ", 名称:"尾道剣友会", 種目:"剣道", 活動のレベル:"経験者中心・大会を目指す", 部員数:"18人（男子10・女子8）", 部員メンバー構成:"中1 6人／中2 6人／中3 6人", 活動場所:"尾道市武道館", 活動日時:"週2日（月・金 18:30〜20:30）", "料金(会費)":"月2,500円", "備考(準備物・必要経費・保険費用等)":"防具は貸出あり。竹刀は各自用意（約3,000円）。", 体験入会:false, "体験期間・回数":"", 体験入会料:"", 体験時の持ち物:"", 中学生へのメッセージ:"礼儀を大切にしています。防具の貸出があるので手ぶらで始められます。", URL:"" },
+    { 公開:"TRUE", 種別:"クラブ", 名称:"日比崎ジュニアバレーボール", 種目:"バレーボール", 活動のレベル:"初心者歓迎", 部員数:"14人（女子14）", 部員メンバー構成:"中1 5人／中2 5人／中3 4人", 活動場所:"日比崎中学校 体育館", 活動日時:"週2日（水・土）", "料金(会費)":"月2,000円", "備考(準備物・必要経費・保険費用等)":"スポーツ保険 800円／年", 体験入会:true, "体験期間・回数":"2回まで", 体験入会料:"無料", 体験時の持ち物:"運動着、体育館シューズ、飲み物", 中学生へのメッセージ:"女子チームです。経験がなくても大丈夫です。", URL:"" },
+    { 公開:"TRUE", 種別:"クラブ", 名称:"因島ボーイズ", 種目:"野球", 活動のレベル:"大会を目指す", 部員数:"22人（男子22）", 部員メンバー構成:"中1 8人／中2 7人／中3 7人", 活動場所:"因島運動公園 野球場", 活動日時:"週3日（土・日・祝）", "料金(会費)":"月8,000円", "備考(準備物・必要経費・保険費用等)":"ユニフォーム一式 20,000円、遠征費は都度実費", 体験入会:false, "体験期間・回数":"", 体験入会料:"", 体験時の持ち物:"", 中学生へのメッセージ:"全国大会出場を目指しています。練習は厳しいですが仲は良いです。", URL:"https://example.com/innoshima-boys" },
+    { 公開:"TRUE", 種別:"クラブ", 名称:"ONO-D ダンススタジオ ジュニアクラス", 種目:"ダンス", 活動のレベル:"初心者歓迎", 部員数:"16人（男子3・女子13）", 部員メンバー構成:"中1 6人／中2 5人／中3 5人", 活動場所:"尾道駅前 スタジオ（尾道市東御所町）", 活動日時:"週1日（金 19:00〜20:30）", "料金(会費)":"月5,000円", "備考(準備物・必要経費・保険費用等)":"発表会の衣装代 10,000円（年1回）", 体験入会:true, "体験期間・回数":"1回", 体験入会料:"1,000円", 体験時の持ち物:"動きやすい服装、室内シューズ", 中学生へのメッセージ:"HIPHOP・JAZZ。年1回、尾道みなと祭で発表します。", URL:"https://example.com/ono-d" },
+    { 公開:"TRUE", 種別:"クラブ", 名称:"尾道アートスクール", 種目:"美術", 活動のレベル:"初心者歓迎", 部員数:"11人（男子3・女子8）", 部員メンバー構成:"小4 2人／中1 3人／中2 3人／中3 3人", 活動場所:"尾道市立美術館 市民ギャラリー", 活動日時:"月2回（第2・4土 10:00〜12:00）", "料金(会費)":"月3,500円（画材込み）", "備考(準備物・必要経費・保険費用等)":"画材は会費に含まれます。", 体験入会:false, "体験期間・回数":"", 体験入会料:"", 体験時の持ち物:"", 中学生へのメッセージ:"絵が好きなら誰でも。展覧会にも出品できます。", URL:"" },
+    { 公開:"TRUE", 種別:"イベント", 名称:"しまなみサイクリング体験教室", 種目:"体験教室", 活動のレベル:"初心者歓迎", 部員数:"—", 部員メンバー構成:"—", 活動場所:"尾道港 ONOMICHI U2 前 集合", 活動日時:"2026年10月11日（日）9:00〜12:00", "料金(会費)":"無料（要申込）", "備考(準備物・必要経費・保険費用等)":"レンタサイクル代は無料。ヘルメット貸出あり。", 体験入会:true, "体験期間・回数":"1回", 体験入会料:"無料", 体験時の持ち物:"動きやすい服装、飲み物", 中学生へのメッセージ:"自転車にあまり乗っていなくても大丈夫です。", URL:"" },
+    { 公開:"TRUE", 種別:"イベント", 名称:"バドミントン無料体験会", 種目:"体験会", 活動のレベル:"初心者歓迎", 部員数:"—", 部員メンバー構成:"—", 活動場所:"尾道市総合体育館", 活動日時:"2026年10月25日（日）13:00〜15:00", "料金(会費)":"無料", "備考(準備物・必要経費・保険費用等)":"持ち物以外に必要なものはありません。", 体験入会:true, "体験期間・回数":"1回", 体験入会料:"無料", 体験時の持ち物:"運動着、体育館シューズ、飲み物", 中学生へのメッセージ:"ラケットは貸出あり。体験後、クラブへの参加相談もできます。", URL:"" },
   ];
 
   // ------------------------------------------------------------
-  const state = { kind: "", school: "", q: "", flags: [] };
+  const state = { kind: "", q: "", flags: [] };
   let rows = [];
 
   const $ = (id) => document.getElementById(id);
@@ -477,22 +477,8 @@
   function prepareSample() {
     return SAMPLE.filter(isPublic).map((r, i) => {
       const out = Object.assign({ _row: i + 2 }, r);
-      // ---- ここから下はサンプル表示専用。実データでは シート の値が入ります ----
-      const SAMPLE_ACCESS = [
-        "JR尾道駅からバス10分「長江口」下車 徒歩3分",
-        "JR尾道駅から徒歩15分",
-        "JR東尾道駅から徒歩20分",
-        "バス「市民病院前」下車 徒歩5分",
-        "JR尾道駅から徒歩8分",
-        "駐車場のみ（最寄りのバス停から徒歩25分）",
-      ];
-      out[COL.access] = r[COL.access] || SAMPLE_ACCESS[i % SAMPLE_ACCESS.length];
-      delete out[COL.mail];
-      out._flags = {
-        "見学・体験あり": r["見学・体験あり"] === true,
-        "無料": r["無料"] === true,
-      };
-      delete out["見学・体験あり"]; delete out["無料"];
+      out._flags = { "体験入会": r[COL.trial] === true };
+      delete out[COL.trial];
       out._canContact = true;          // サンプルでは全団体で試せるようにする
       return out;
     });
@@ -512,15 +498,15 @@
     }), 600));
   }
 
-  const FLAG_COLS = ["見学・体験あり", "無料"];
+  const FLAG_COLS = ["体験入会"];
 
   /**
    * その行がその条件に当てはまるか。
    * イベントは参加すること自体が体験なので、チェックの有無によらず
-   * 「見学・体験あり」として扱う。
+   * 「体験入会」として扱う。
    */
   function hasFlag(r, f) {
-    if (f === "見学・体験あり" && isEvent_(r)) return true;
+    if (f === "体験入会" && isEvent_(r)) return true;
     return !!(r._flags && r._flags[f]);
   }
 
@@ -528,9 +514,8 @@
     const q = state.q.trim().toLowerCase();
     return rows.filter((r) =>
       (!state.kind || r[COL.kind] === state.kind) &&
-      (!state.school || r[COL.school] === state.school || r[COL.school] === "全域") &&
       state.flags.every((f) => hasFlag(r, f)) &&
-      (!q || [COL.name, COL.sport, COL.place, COL.desc, COL.school, COL.access].some((k) => (r[k] || "").toLowerCase().includes(q)))
+      (!q || [COL.name, COL.sport, COL.place, COL.desc, COL.level, COL.notes].some((k) => (r[k] || "").toLowerCase().includes(q)))
     );
   }
 
@@ -548,13 +533,6 @@
     box.innerHTML = available.map((f) =>
       `<button type="button" data-flag="${esc(f)}" aria-pressed="${state.flags.indexOf(f) !== -1}">${esc(f)}<span class="n">${counts.get(f)}</span></button>`
     ).join("");
-  }
-
-  function renderSchools() {
-    const set = new Set(rows.map((r) => r[COL.school]).filter((s) => s && s !== "全域"));
-    const sel = $("school");
-    sel.innerHTML = `<option value="">すべての校区</option>` + [...set].sort((a, b) => a.localeCompare(b, "ja")).map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
-    sel.value = state.school;
   }
 
   const MESSAGE_LABEL = {
@@ -635,38 +613,43 @@
       </form>`;
   }
 
-  /** facts に並べる「行き方」 */
-  function accessRow(r) {
-    const text = (r[COL.access] || "").trim();
-    return text ? `<div><dt>行き方</dt><dd>${esc(text)}</dd></div>` : "";
+  /** 「くわしく見る」の中に並べる項目。値がある行だけ出す */
+  function detailRow(label, value) {
+    const v = (value || "").trim();
+    return v ? `<div><dt>${esc(label)}</dt><dd>${esc(v)}</dd></div>` : "";
   }
 
   function card(r) {
     const isEvent = r[COL.kind] === "イベント";
     const url = (r[COL.url] || "").trim();
-    const target = [r[COL.target], r[COL.grade]].filter(Boolean).join(" ／ ");
+    const trial = hasFlag(r, "体験入会");
+    const detail = [
+      detailRow("部員数", r[COL.members]),
+      detailRow("メンバー構成", r[COL.composition]),
+      detailRow("備考", r[COL.notes]),
+      trial ? detailRow("体験期間・回数", r[COL.trialPeriod]) : "",
+      trial ? detailRow("体験入会料", r[COL.trialFee]) : "",
+      trial ? detailRow("体験時の持ち物", r[COL.trialItems]) : "",
+    ].join("");
     return `
       <article class="card${isEvent ? " event" : ""}">
         <div class="card-head">
           <span class="tag${isEvent ? " kind-event" : ""}">${esc(isEvent ? "イベント" : r[COL.sport])}</span>
           ${isEvent && r[COL.sport] ? `<span class="tag">${esc(r[COL.sport])}</span>` : ""}
+          ${trial ? `<span class="tag trial">体験できる</span>` : ""}
         </div>
         <h2>${esc(r[COL.name])}</h2>
         <dl class="facts">
-          <div><dt>対象</dt><dd>${esc(target || "—")}</dd></div>
-          <div><dt>費用</dt><dd class="fee">${esc(r[COL.fee] || "—")}</dd></div>
-          <div><dt>${isEvent ? "日時" : "活動日"}</dt><dd>${esc(r[COL.days] || "—")}</dd></div>
+          ${r[COL.level] ? `<div><dt>レベル</dt><dd>${esc(r[COL.level])}</dd></div>` : ""}
+          <div><dt>料金</dt><dd class="fee">${esc(r[COL.fee] || "—")}</dd></div>
+          <div><dt>${isEvent ? "日時" : "活動日時"}</dt><dd>${esc(r[COL.days] || "—")}</dd></div>
           <div><dt>場所</dt><dd>${esc(r[COL.place] || "—")}</dd></div>
-          ${accessRow(r)}
         </dl>
         <details>
           <summary><span class="open-label">くわしく見る</span><span class="close-label">閉じる</span></summary>
           <div class="detail-body">
             ${r[COL.desc] ? `<p>${esc(r[COL.desc])}</p>` : ""}
-            <div class="meta">
-              ${r[COL.school] ? `<span>校区：<b>${esc(r[COL.school])}</b></span>` : ""}
-              ${r[COL.contact] ? `<span>連絡先：<b>${esc(r[COL.contact])}</b></span>` : ""}
-            </div>
+            ${detail ? `<dl class="facts detail-facts">${detail}</dl>` : ""}
             ${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">公式サイト・申込み ↗</a>` : ""}
           </div>
         </details>
@@ -676,7 +659,7 @@
 
   /** 適用中の条件の数。検索語も1つと数える */
   function activeCount() {
-    return (state.kind ? 1 : 0) + (state.school ? 1 : 0) + (state.q.trim() ? 1 : 0) + state.flags.length;
+    return (state.kind ? 1 : 0) + (state.q.trim() ? 1 : 0) + state.flags.length;
   }
 
   /** しぼりこみボタンのバッジと「条件をクリア」の出し入れ */
@@ -702,9 +685,8 @@
   }
 
   function resetAll() {
-    Object.assign(state, { kind: "", school: "", q: "", flags: [] });
+    Object.assign(state, { kind: "", q: "", flags: [] });
     $("q").value = ""; $("searchBox").classList.remove("has-value");
-    $("school").value = "";
     $("kindSeg").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.kind === "" ? "true" : "false"));
     render();
   }
@@ -728,7 +710,6 @@
     if (i === -1) state.flags.push(f); else state.flags.splice(i, 1);
     render();
   });
-  $("school").addEventListener("change", (e) => { state.school = e.target.value; render(); });
   // 条件のパネルは固定部の外にあるので、スクロールすれば自然に流れて消える。
   // 高さが変わらないため、表示がずれることがない。
   // 条件パネルは閉じた状態で始める。最初の画面は結果を見せることを優先する。
@@ -899,7 +880,7 @@
       rows = prepareSample();
       const n = $("notice"); n.textContent = "サンプルデータを表示しています（団体名・費用・日程はすべて架空です）。"; n.classList.add("show");
     }
-    renderSchools(); render();
+    render();
   }).catch((err) => {
     $("list").innerHTML = `<div class="empty"><p>データを読み込めませんでした。</p><p style="font-size:12px">${esc(err && err.message || err)}</p></div>`;
     $("count").textContent = "0";
