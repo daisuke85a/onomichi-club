@@ -23,12 +23,15 @@ const CHECKBOX_ROWS = 500;
 const HEADERS = [
   '公開', '種別', '名称',
   '種目', '活動のレベル', '部員数', '部員メンバー構成',
-  '活動場所', '活動日時', '料金(会費)', '備考(準備物・必要経費・保険費用等)',
+  '地域', '活動場所', '活動日時', '料金(会費)', '備考(準備物・必要経費・保険費用等)',
   '体験入会', '体験期間・回数', '体験入会料', '体験時の持ち物',
   '中学生へのメッセージ', '連絡先', 'URL', '問い合わせ先',
 ];
 
 const CONTACT_COL = '問い合わせ先';
+
+// 地域のプルダウンの選択肢。実際に使う地名に合わせて増減してください
+const AREAS = ['旧尾道', '向島', '因島', '生口島', '御調'];
 
 // しぼりこみに使うチェックボックス列。TRUE なら該当
 const FLAG_COLS = ['体験入会'];
@@ -129,6 +132,7 @@ const COLUMN_NOTES = {
   '活動のレベル': '例：初心者歓迎／経験者中心／大会を目指す。カードに出ます。',
   '部員数': '例：15人（男子9・女子6）。',
   '部員メンバー構成': '例：中1 5人／中2 6人／中3 4人。学年や男女の内訳を書いてください。',
+  '地域': 'プルダウンから選びます（旧尾道・向島・因島・生口島・御調など）。しぼりこみに使われます。一覧に無い地名は直接入力もできます。',
   '料金(会費)': '例：月3,000円／無料。書いた文字がそのまま出ます。',
   '備考(準備物・必要経費・保険費用等)': 'ユニフォーム代、保険料、遠征費など、会費以外にかかるものを書いてください。',
   '体験入会': '入る前に見学や体験ができるならチェック。イベントは入れなくても「あり」扱いです。しぼりこみに使われます。',
@@ -142,7 +146,7 @@ const COLUMN_NOTES = {
 
 const COLUMN_WIDTHS = {
   '名称': 260, '種目': 120, '活動のレベル': 150, '部員数': 120, '部員メンバー構成': 200,
-  '活動場所': 220, '活動日時': 220, '料金(会費)': 140, '備考(準備物・必要経費・保険費用等)': 280,
+  '地域': 100, '活動場所': 220, '活動日時': 220, '料金(会費)': 140, '備考(準備物・必要経費・保険費用等)': 280,
   '体験入会': 90, '体験期間・回数': 150, '体験入会料': 120, '体験時の持ち物': 200,
   '中学生へのメッセージ': 360, '連絡先': 200, 'URL': 240, '問い合わせ先': 220,
 };
@@ -167,6 +171,11 @@ function addMissingColumns() {
     cell.setValue(name).setFontWeight('bold').setBackground('#DFECF2');
     sheet.setColumnWidth(col, COLUMN_WIDTHS[name] || 160);
     if (COLUMN_NOTES[name]) cell.setNote(COLUMN_NOTES[name]);
+    if (name === '地域') {
+      const n = Math.max(Math.min(sheet.getMaxRows() - 1, CHECKBOX_ROWS), 1);
+      sheet.getRange(2, col, n, 1).setDataValidation(
+        SpreadsheetApp.newDataValidation().requireValueInList(AREAS, true).setAllowInvalid(true).build());
+    }
     if (FLAG_COLS.indexOf(name) !== -1) {
       const n = Math.max(Math.min(sheet.getMaxRows() - 1, CHECKBOX_ROWS), 1);
       sheet.getRange(2, col, n, 1).insertCheckboxes();
@@ -192,24 +201,24 @@ function setupSheet() {
 
   const sample = [
     [true, 'クラブ', '尾道シーサイド・バスケットクラブ U15', 'バスケットボール', '初心者歓迎', '15人（男子9・女子6）',
-      '中1 5人／中2 6人／中3 4人', '長江中学校 体育館', '週2日（火・木 19:00〜21:00）', '月3,000円',
+      '中1 5人／中2 6人／中3 4人', '旧尾道', '長江中学校 体育館', '週2日（火・木 19:00〜21:00）', '月3,000円',
       'ユニフォーム代 8,000円（初回のみ）、スポーツ保険 800円／年',
       true, '2回まで', '無料', '運動着、体育館シューズ、飲み物',
       '部活動の受け皿として2026年春に発足しました。経験者も初心者も歓迎です。',
       '長江公民館（0848-37-0000）', 'https://example.com/seaside-bb', 'seaside-bb@example.com'],
     [true, 'クラブ', '尾道卓球クラブ', '卓球', '経験者中心・大会を目指す', '12人（男子5・女子7）',
-      '小5 2人／中1 4人／中2 3人／中3 3人', '尾道市総合体育館 サブアリーナ', '週1日（土 9:00〜12:00）', '月2,000円',
+      '小5 2人／中1 4人／中2 3人／中3 3人', '旧尾道', '尾道市総合体育館 サブアリーナ', '週1日（土 9:00〜12:00）', '月2,000円',
       'ラケットは貸出あり。大会参加費は都度実費。',
       true, '1か月', '1回 500円', '運動着、体育館シューズ',
       '基礎から丁寧に教えます。小学生の受け入れもしています。',
       '尾道市総合体育館（0848-20-0000）', 'https://example.com/ono-tt-form', 'ono-tt@example.com'],
     [true, 'イベント', 'バドミントン無料体験会', '体験会', '初心者歓迎', '—',
-      '—', '尾道市総合体育館', '2026年10月25日（日）13:00〜15:00', '無料',
+      '—', '旧尾道', '尾道市総合体育館', '2026年10月25日（日）13:00〜15:00', '無料',
       '持ち物以外に必要なものはありません。',
       true, '1回', '無料', '運動着、体育館シューズ、飲み物',
       'ラケットは貸出あり。体験後、クラブへの参加相談もできます。',
       '尾道市バドミントン協会（0848-20-0001）', '', 'badminton@example.com'],
-    [false, 'クラブ', '（非公開のテスト行）', 'サッカー', '', '', '', 'びんご運動公園', '週3日', '月6,000円', '',
+    [false, 'クラブ', '（非公開のテスト行）', 'サッカー', '', '', '', '旧尾道', 'びんご運動公園', '週3日', '月6,000円', '',
       false, '', '', '', '「公開」のチェックを外すとサイトに出ません。', '', '', ''],
   ];
   sheet.getRange(2, 1, sample.length, HEADERS.length).setValues(sample);
@@ -220,6 +229,13 @@ function setupSheet() {
   // 種別：プルダウン
   sheet.getRange(2, 2, MAX, 1).setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(['クラブ', 'イベント'], true).setAllowInvalid(false).build());
+
+  // 地域：プルダウン（一覧に無い地名も入力できるようにしておく）
+  const areaCol = HEADERS.indexOf('地域') + 1;
+  if (areaCol > 0) {
+    sheet.getRange(2, areaCol, MAX, 1).setDataValidation(
+      SpreadsheetApp.newDataValidation().requireValueInList(AREAS, true).setAllowInvalid(true).build());
+  }
 
   // 列幅
   HEADERS.forEach((name, i) => sheet.setColumnWidth(i + 1, COLUMN_WIDTHS[name] || 120));
