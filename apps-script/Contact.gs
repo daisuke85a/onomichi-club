@@ -4,13 +4,22 @@
  * 画面のフォームから google.script.run.submitContact() で呼ばれ、
  * その団体の「問い合わせ先」宛にメールを送ります。
  *
- * 送った内容はどこにも保存しません。名前・連絡先・本文がスプレッドシートに
- * 溜まらないようにするためです（漏れたときの被害を小さくする）。
- * 送信に失敗したときだけ、団体名と理由を実行ログに残します。
+ * お名前・ご連絡先・本文はどこにも保存しません。スプレッドシートに溜まると、
+ * ファイルが外に出たときの被害が大きいためです。中身はメールだけで扱います。
+ *
+ * 代わりに「送信記録」シートへ、日時・種別・団体名・結果だけを残します。
+ * 何件来ているか、失敗が続いていないかを、後任者がシートを見るだけで
+ * 追えるようにするためです（実行ログは一定期間で消え、気づかれにくい）。
  *
  * 団体のメールアドレスはブラウザに一切渡していません（Code.gs の getClubs を参照）。
  * 宛先はここでシートから引き直すため、送信先を外から指定することはできません。
  */
+
+// 送信記録のシート。個人を特定できる情報は入れません（下の LOG_HEADERS を参照）
+const LOG_SHEET = '送信記録';
+const LOG_HEADERS = ['日時', '種別', '団体名', '結果'];
+const LOG_WARNING = 'この記録に、お名前・ご連絡先・お問い合わせ内容を足さないでください。'
+  + '中身はメールだけで扱う、と利用者に約束しています。';
 
 const CONTACT = {
   // 運用者にも控えを送る（試用中は true 推奨。届いているか確認できます）
@@ -128,15 +137,17 @@ function submitContact(p) {
       MailApp.sendEmail(to, '【おのみち部活さがし】' + label + '：' + clubName, body, options);
       bump_(club._row);
     } catch (err) {
-      // 送れなかったことは分かるようにするが、記録に個人情報は残さない。
-      // 団体名と理由だけを実行ログに出す（Apps Script エディタの「実行数」で見られます）
-      console.error('送信に失敗しました：' + clubName + ' / ' + String((err && err.message) || err));
+      const reason = String((err && err.message) || err);
+      console.error('送信に失敗しました：' + clubName + ' / ' + reason);
+      logSend_(stamp, label, clubName, '失敗：' + reason);
       return {
         ok: false,
         message: '送信できませんでした。お手数ですが、もう一度お問い合わせください。'
           + '何度も失敗する場合は、カードに書かれた連絡先に直接ご連絡ください。',
       };
     }
+
+    logSend_(stamp, label, clubName, '送信');
     return {
       ok: true,
       message: (type === 'apply' ? 'お申し込みを送信しました。' : 'お問い合わせを送信しました。')
@@ -148,6 +159,46 @@ function submitContact(p) {
 }
 
 /** 前後の空白を落とし、制御文字を外し、長すぎる場合は切る */
+/**
+ * 送信記録を1行足す。
+ * 入れてよいのは日時・種別・団体名・結果だけ。
+ * お名前・ご連絡先・本文は絶対に渡さないこと。
+ */
+function logSend_(stamp, label, clubName, result) {
+  try {
+    setupSendLog_().appendRow([stamp, label, clubName, result]);
+  } catch (err) {
+    // 記録に失敗しても、送信そのものは止めない
+    console.error('送信記録に書けませんでした: ' + err);
+  }
+}
+
+/** 「送信記録」シートを用意する。すでにあればそれを返す */
+function setupSendLog_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const found = ss.getSheetByName(LOG_SHEET);
+  if (found) return found;
+
+  const sheet = ss.insertSheet(LOG_SHEET);
+  sheet.getRange(1, 1, 1, LOG_HEADERS.length).setValues([LOG_HEADERS])
+    .setFontWeight('bold').setBackground('#DFECF2');
+  sheet.setFrozenRows(1);
+  [140, 100, 260, 260].forEach((w, i) => sheet.setColumnWidth(i + 1, w));
+
+  // 将来この記録に個人情報が足されないよう、見出しに注意書きを残す
+  sheet.getRange(1, 1).setNote(LOG_WARNING);
+  sheet.getRange(1, LOG_HEADERS.length + 1).setValue('← ' + LOG_WARNING)
+    .setFontColor('#B5551F').setFontWeight('bold');
+  sheet.setColumnWidth(LOG_HEADERS.length + 1, 420);
+  return sheet;
+}
+
+/** 手動で実行：「送信記録」シートを用意する */
+function setupSendLog() {
+  setupSendLog_();
+  SpreadsheetApp.getActiveSpreadsheet().toast('「' + LOG_SHEET + '」シートを用意しました。', 'おのみち部活さがし', 8);
+}
+
 function clean_(v, max) {
   return String(v == null ? '' : v)
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
