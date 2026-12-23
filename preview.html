@@ -545,41 +545,29 @@
     ).join("");
   }
 
-  const MESSAGE_LABEL = {
-    inquiry: "お問い合わせ内容",
-    apply: "申し込み内容",
-  };
+  const MESSAGE_LABEL = "お問い合わせ内容";
 
   function isEvent_(r) { return r[COL.kind] === "イベント"; }
 
   /**
    * ボタンと見出しの文言。クラブとイベントで言い方を変える。
-   * クラブは「継続して通う場所」、イベントは「その日に参加するもの」で、
-   * 見学・体験という言い方が噛み合わないため。
+   * クラブは「継続して通う場所」で見学・体験、イベントは「その日に参加
+   * するもの」で参加希望、と噛み合う言い方が違うため。
    */
-  function formTitle(r, type) {
-    if (type === "apply") {
-      return isEvent_(r) ? "このイベントに申し込む" : "見学・体験を申し込む";
-    }
-    return isEvent_(r) ? "このイベントについて問い合わせる" : "この団体に問い合わせる";
+  function formTitle(r) {
+    return isEvent_(r) ? "問い合わせ・参加希望はこちら" : "問い合わせ・体験希望はこちら";
   }
 
   // 入力欄の下書き文言
+  // 問い合わせと体験希望を1つにまとめたので、どちらも書けることが
+  // 伝わる下書き文言にしている
   const MESSAGE_HINT = {
-    club: {
-      inquiry: "聞きたいことをご記入ください（例：初心者でも参加できますか）",
-      apply: "希望の日程や、見学・体験どちらかをご記入ください",
-    },
-    event: {
-      inquiry: "聞きたいことをご記入ください（例：当日の持ち物はありますか）",
-      apply: "参加する人の学年や人数など、必要なことをご記入ください",
-    },
+    club: "ご質問や、見学・体験のご希望をご記入ください（例：土曜の練習を見学したいです）",
+    event: "ご質問や、参加のご希望をご記入ください（例：参加したいです／持ち物はありますか）",
   };
 
-  /** その団体・イベントのフォームに出す下書き文言を選ぶ */
-  function messageHint(r, type) {
-    const set = isEvent_(r) ? MESSAGE_HINT.event : MESSAGE_HINT.club;
-    return type === "apply" ? set.apply : set.inquiry;
+  function messageHint(r) {
+    return isEvent_(r) ? MESSAGE_HINT.event : MESSAGE_HINT.club;
   }
 
   /**
@@ -589,11 +577,11 @@
    */
   function contactButtons(r) {
     if (!r._canContact) return "";
-    const btn = (type, cls) =>
-      `<button type="button" class="cf-open ${cls}" data-row="${esc(r._row)}" data-type="${type}">${esc(formTitle(r, type))}</button>`;
     return `
       <div class="cf">
-        <div class="cf-actions">${btn("inquiry", "")}${btn("apply", "primary")}</div>
+        <div class="cf-actions">
+          <button type="button" class="cf-open primary" data-row="${esc(r._row)}" data-type="inquiry">${esc(formTitle(r))}</button>
+        </div>
       </div>`;
   }
 
@@ -602,15 +590,15 @@
     return `
       <form class="cf-form" data-row="${esc(r._row)}" data-type="${esc(type)}" data-opened="${Date.now()}">
         <p class="cf-for">${esc(r[COL.name])}</p>
-        <h2 class="cf-title">${esc(formTitle(r, type))}</h2>
+        <h2 class="cf-title">${esc(formTitle(r))}</h2>
         <label>お名前
           <input type="text" name="name" autocomplete="name" maxlength="100" required>
         </label>
         <label>ご連絡先（電話番号かメールアドレス）
           <input type="text" name="contact" autocomplete="email" maxlength="200" required>
         </label>
-        <label>${esc(MESSAGE_LABEL[type])}
-          <textarea name="message" maxlength="2000" required placeholder="${esc(messageHint(r, type))}"></textarea>
+        <label>${esc(MESSAGE_LABEL)}
+          <textarea name="message" maxlength="2000" required placeholder="${esc(messageHint(r))}"></textarea>
         </label>
         <div class="cf-hp" aria-hidden="true"><label>こちらは入力しないでください<input type="text" name="hp" tabindex="-1" autocomplete="off"></label></div>
         <p class="cf-privacy">入力されたお名前・ご連絡先・内容は、この団体の運営者と本サイトの運営者にのみ通知されます。ほかの目的には使いません。</p>
@@ -618,7 +606,7 @@
           <input type="checkbox" name="agree">
           <span>上記に同意します</span>
         </label>
-        <button type="submit" class="cf-send">${esc(type === "apply" ? "この内容で申し込む" : "この内容で問い合わせる")}</button>
+        <button type="submit" class="cf-send">この内容で送信する</button>
         <p class="cf-msg" role="status"></p>
       </form>`;
   }
@@ -818,7 +806,7 @@
   }
 
   function showDoneScreen(r, type, message) {
-    $("doneTitle").textContent = type === "apply" ? "お申し込みを送信しました" : "お問い合わせを送信しました";
+    $("doneTitle").textContent = "送信しました";
     $("doneText").textContent = message;
     $("doneClub").textContent = r ? r[COL.name] : "";
     showScreen("done");
@@ -865,7 +853,7 @@
 
     if (!val("name")) return fail(msg, "お名前を入力してください。");
     if (!val("contact")) return fail(msg, "ご連絡先を入力してください。");
-    if (!val("message")) return fail(msg, MESSAGE_LABEL[form.dataset.type] + "を入力してください。");
+    if (!val("message")) return fail(msg, MESSAGE_LABEL + "を入力してください。");
     const agree = form.querySelector("[name=agree]");
     if (!agree.checked) { agree.focus(); return fail(msg, "「上記に同意します」にチェックを入れてください。"); }
 
