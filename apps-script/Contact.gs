@@ -2,14 +2,15 @@
  * おのみち部活さがし — サイトからの問い合わせ・申し込み
  *
  * 画面のフォームから google.script.run.submitContact() で呼ばれ、
- * その団体の「問い合わせ先メール」宛にメールを送り、「問い合わせ履歴」シートに記録します。
+ * その団体の「問い合わせ先」宛にメールを送ります。
+ *
+ * 送った内容はどこにも保存しません。名前・連絡先・本文がスプレッドシートに
+ * 溜まらないようにするためです（漏れたときの被害を小さくする）。
+ * 送信に失敗したときだけ、団体名と理由を実行ログに残します。
  *
  * 団体のメールアドレスはブラウザに一切渡していません（Code.gs の getClubs を参照）。
  * 宛先はここでシートから引き直すため、送信先を外から指定することはできません。
  */
-
-const CONTACT_LOG_SHEET = '問い合わせ履歴';
-const CONTACT_LOG_HEADERS = ['受付日時', '種別', '団体名', '行', 'お名前', '連絡先', '内容', '送信先', '結果', '同意'];
 
 const CONTACT = {
   // 運用者にも控えを送る（試用中は true 推奨。届いているか確認できます）
@@ -123,18 +124,18 @@ function submitContact(p) {
       if (operator.length) options.cc = operator.join(',');
     }
 
-    let result = '送信';
     try {
       MailApp.sendEmail(to, '【おのみち部活さがし】' + label + '：' + clubName, body, options);
       bump_(club._row);
     } catch (err) {
-      result = '失敗：' + String((err && err.message) || err);
-    }
-
-    logContact_([stamp, label, clubName, club._row, name, contact, message, to, result, '同意あり']);
-
-    if (result !== '送信') {
-      return { ok: false, message: '送信できませんでした。お手数ですが、カードに書かれた連絡先に直接ご連絡ください。' };
+      // 送れなかったことは分かるようにするが、記録に個人情報は残さない。
+      // 団体名と理由だけを実行ログに出す（Apps Script エディタの「実行数」で見られます）
+      console.error('送信に失敗しました：' + clubName + ' / ' + String((err && err.message) || err));
+      return {
+        ok: false,
+        message: '送信できませんでした。お手数ですが、もう一度お問い合わせください。'
+          + '何度も失敗する場合は、カードに書かれた連絡先に直接ご連絡ください。',
+      };
     }
     return {
       ok: true,
@@ -177,43 +178,3 @@ function bump_(row) {
   cache.put('contact.all', String(Number(cache.get('contact.all') || 0) + 1), 3600);
 }
 
-/** 「問い合わせ履歴」シートに1行足す。シートが無ければ作る */
-function logContact_(values) {
-  try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = setupContactLog_(); // 無ければ作り、見出しが古ければ揃える
-    sheet.appendRow(values);
-  } catch (err) {
-    // 記録に失敗しても、送信そのものは止めない
-    console.error('問い合わせ履歴に書けませんでした: ' + err);
-  }
-}
-
-function setupContactLog_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName(CONTACT_LOG_SHEET);
-  if (sheet) {
-    // 見出しが増えたときは、足りないぶんを右端に足す
-    const have = sheet.getLastColumn();
-    if (have < CONTACT_LOG_HEADERS.length) {
-      const add = CONTACT_LOG_HEADERS.slice(have);
-      sheet.getRange(1, have + 1, 1, add.length).setValues([add])
-        .setFontWeight('bold').setBackground('#DFECF2');
-    }
-    return sheet;
-  }
-
-  sheet = ss.insertSheet(CONTACT_LOG_SHEET);
-  sheet.getRange(1, 1, 1, CONTACT_LOG_HEADERS.length).setValues([CONTACT_LOG_HEADERS])
-    .setFontWeight('bold').setBackground('#DFECF2');
-  sheet.setFrozenRows(1);
-  [140, 90, 220, 50, 120, 200, 360, 200, 90, 70].forEach((w, i) => sheet.setColumnWidth(i + 1, w));
-  sheet.getRange(1, 1).setNote('サイトから届いた問い合わせ・申し込みの記録です。メールが届かなかった場合も、ここには残ります。');
-  return sheet;
-}
-
-/** 手動で実行：「問い合わせ履歴」シートを用意する */
-function setupContactLog() {
-  setupContactLog_();
-  SpreadsheetApp.getActiveSpreadsheet().toast('「' + CONTACT_LOG_SHEET + '」シートを用意しました。', 'おのみち部活さがし', 8);
-}
